@@ -78,6 +78,8 @@ function GenesisPage() {
   const [loading, setLoading] = useState(true);
   const [busqueda, setBusqueda] = useState('');
   const [periodo, setPeriodo] = useState('hoy');
+  const [mostrarResumen, setMostrarResumen] = useState(false);
+  const [mostrarHoja, setMostrarHoja] = useState(false);
 
   useEffect(() => {
     cargarOrdenes();
@@ -273,7 +275,48 @@ function GenesisPage() {
         <StatCard label="Validados" value={hojaProduccion.totalValidados} color="#7C3AED" grad={['#7C3AED', '#A78BFA']} />
       </div>
 
-      {resumenPorDia.length > 0 && (
+      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '24px' }}>
+        <button
+          type="button"
+          onClick={() => setMostrarResumen((v) => !v)}
+          style={{
+            padding: '10px 16px',
+            borderRadius: '10px',
+            border: mostrarResumen ? '2px solid #059669' : '1px solid #E5E7EB',
+            background: mostrarResumen ? '#ECFDF5' : 'white',
+            color: mostrarResumen ? '#059669' : '#6B7280',
+            fontWeight: 700,
+            fontSize: '0.85rem',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+          }}
+        >
+          📅 {mostrarResumen ? 'Ocultar' : 'Ver'} resumen de órdenes
+        </button>
+        <button
+          type="button"
+          onClick={() => setMostrarHoja((v) => !v)}
+          style={{
+            padding: '10px 16px',
+            borderRadius: '10px',
+            border: mostrarHoja ? '2px solid #059669' : '1px solid #E5E7EB',
+            background: mostrarHoja ? '#ECFDF5' : 'white',
+            color: mostrarHoja ? '#059669' : '#6B7280',
+            fontWeight: 700,
+            fontSize: '0.85rem',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+          }}
+        >
+          🏭 {mostrarHoja ? 'Ocultar' : 'Ver'} hoja de producción
+        </button>
+      </div>
+
+      {mostrarResumen && resumenPorDia.length > 0 && (
         <div style={{
           background: 'white',
           borderRadius: '16px',
@@ -321,7 +364,7 @@ function GenesisPage() {
         </div>
       )}
 
-      {Object.keys(totalValidadosGlobal).length > 0 && (
+      {mostrarHoja && Object.keys(totalValidadosGlobal).length > 0 && (
         <div style={{
           background: 'white',
           borderRadius: '16px',
