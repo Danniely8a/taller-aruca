@@ -1,7 +1,7 @@
 import json
 from flask import Blueprint, request, jsonify
 from flask_login import current_user
-from models.work_order import WorkOrder
+from models.work_order import WorkOrder, parse_items
 from models.pago_semanal import PagoSemanal
 from models.user import User, db
 from .auth import role_required
@@ -43,14 +43,24 @@ def generar_pago_semanal():
     total_items = {}
     total_cant = 0
     for o in ordenes:
-        if o.items_validados:
-            try:
-                items_validados = json.loads(o.items_validados)
-                for nombre in items_validados:
-                    total_items[nombre] = total_items.get(nombre, 0) + 1
-                    total_cant += 1
-            except:
-                pass
+        items_validados = parse_items(o.items_validados)
+        if not items_validados:
+            continue
+
+        cantidades = {}
+        for it in parse_items(o.item_seleccionado):
+            nombre = it if isinstance(it, str) else it.get('item')
+            cant = 1 if isinstance(it, str) else (it.get('cantidad') or 1)
+            if nombre:
+                cantidades[nombre] = cantidades.get(nombre, 0) + cant
+
+        for it in items_validados:
+            nombre = it if isinstance(it, str) else it.get('item')
+            if not nombre:
+                continue
+            cant = cantidades.get(nombre, 1)
+            total_items[nombre] = total_items.get(nombre, 0) + cant
+            total_cant += cant
 
     pago = PagoSemanal(
         tecnico_id=carlos.id,
