@@ -1,4 +1,4 @@
-const CACHE_NAME = 'taller-aruca-v9';
+const CACHE_NAME = 'taller-aruca-v10';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

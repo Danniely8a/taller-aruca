@@ -50,6 +50,8 @@ export default function MisOrdenes() {
   const [showEntregaModal, setShowEntregaModal] = useState(false);
   const [entregaOrderId, setEntregaOrderId] = useState(null);
   const [entregaNombre, setEntregaNombre] = useState('');
+  const [confirmEstado, setConfirmEstado] = useState(null);
+  const [guardandoEstado, setGuardandoEstado] = useState(false);
 
   useEffect(() => { cargarOrdenes(); }, []);
 
@@ -80,14 +82,36 @@ export default function MisOrdenes() {
       setShowEntregaModal(true);
       return;
     }
+    setGuardandoEstado(true);
     try {
       await workOrders.updateEstado(orderId, { nuevo_estado: nuevoEstado, usuario_id: user.id });
       toast.success(`Estado cambiado a: ${nuevoEstado}`);
     } catch (err) {
       toast.error(err.response?.data?.error || 'Error al cambiar estado');
     } finally {
+      setGuardandoEstado(false);
       cargarOrdenes();
     }
+  };
+
+  const pedirConfirmacionEstado = (o, nuevoEstado) => {
+    if (nuevoEstado === 'Entregado' && esAfilado) {
+      cambiarEstado(o.id, nuevoEstado);
+      return;
+    }
+    setConfirmEstado({
+      orderId: o.id,
+      numeroOt: o.numero_ot,
+      cliente: o.cliente?.nombre || '',
+      nuevoEstado,
+    });
+  };
+
+  const confirmarCambioEstado = async () => {
+    if (!confirmEstado) return;
+    const { orderId, nuevoEstado } = confirmEstado;
+    await cambiarEstado(orderId, nuevoEstado);
+    setConfirmEstado(null);
   };
 
   const confirmarEntrega = async () => {
@@ -378,14 +402,15 @@ export default function MisOrdenes() {
                         <button
                           key={estado}
                           className="btn btn-sm"
-                          onClick={() => cambiarEstado(o.id, estado)}
+                          onClick={() => pedirConfirmacionEstado(o, estado)}
+                          disabled={guardandoEstado}
                           style={{
                             fontSize: '0.75rem',
                             padding: '4px 8px',
                             border: '1px solid var(--gray-200)',
                             borderRadius: '6px',
                             background: 'white',
-                            cursor: 'pointer',
+                            cursor: guardandoEstado ? 'wait' : 'pointer',
                             color: 'var(--gray-600)',
                           }}
                         >
@@ -578,6 +603,32 @@ export default function MisOrdenes() {
           <button className="btn btn-primary btn-lg" onClick={handlePrint} style={{ width: '100%', marginTop: '16px' }}>
             🖨️ Imprimir Reporte
           </button>
+        </div>
+      )}
+
+      {confirmEstado && (
+        <div className="modal-overlay" onClick={() => !guardandoEstado && setConfirmEstado(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h2>Confirmar Cambio de Estado</h2>
+            <p style={{ color: 'var(--gray-500)', marginBottom: '8px' }}>
+              Orden <strong style={{ color: 'var(--gray-800)' }}>{confirmEstado.numeroOt}</strong>
+              {confirmEstado.cliente && ` · ${confirmEstado.cliente}`}
+            </p>
+            <p style={{ marginBottom: '18px', color: 'var(--gray-500)' }}>
+              Nuevo estado:{' '}
+              <span className={`badge ${ESTADOS_COLORES[confirmEstado.nuevoEstado] || 'badge-info'}`}>
+                {confirmEstado.nuevoEstado}
+              </span>
+            </p>
+            <div className="modal-actions">
+              <button className="btn btn-outline" onClick={() => setConfirmEstado(null)} disabled={guardandoEstado}>
+                Cancelar
+              </button>
+              <button className="btn btn-primary" onClick={confirmarCambioEstado} disabled={guardandoEstado}>
+                {guardandoEstado ? 'Guardando...' : 'Sí, confirmar'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

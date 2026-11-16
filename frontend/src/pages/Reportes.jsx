@@ -8,6 +8,16 @@ const TIPOS = [
   { key: 'reparadas', label: 'Reparadas y Revisadas', icon: '🔧', color: 'var(--warning)' },
 ];
 
+const FILTROS = [
+  { key: 'todos', label: 'Todos' },
+  { key: 'afilado', label: 'Afilado' },
+  { key: 'maquinas_pequenas', label: 'Máquinas pequeñas' },
+  { key: 'maquinas_grandes', label: 'Máquinas grandes' },
+  { key: 'pistolas', label: 'Pistolas para clavar' },
+  { key: 'engrapadoras', label: 'Engrapadoras' },
+  { key: 'compresores', label: 'Compresores' },
+];
+
 const ESTADOS_COLORES = {
   'Recibido': 'badge-info',
   'En Diagnóstico': 'badge-warning',
@@ -25,6 +35,7 @@ const ESTADOS_COLORES = {
 
 export default function Reportes() {
   const [tipo, setTipo] = useState('recibido');
+  const [filtro, setFiltro] = useState('todos');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
   const [reporte, setReporte] = useState(null);
@@ -34,10 +45,12 @@ export default function Reportes() {
     setLoading(true);
     const filtroDesde = overrides.desde !== undefined ? overrides.desde : desde;
     const filtroHasta = overrides.hasta !== undefined ? overrides.hasta : hasta;
+    const filtroTipo = overrides.filtro !== undefined ? overrides.filtro : filtro;
     try {
       const params = {};
       if (filtroDesde) params.desde = filtroDesde;
       if (filtroHasta) params.hasta = filtroHasta;
+      if (filtroTipo && filtroTipo !== 'todos') params.filtro = filtroTipo;
       const res = await reports.get(tipo, params);
       setReporte(res.data);
     } catch (err) {
@@ -47,7 +60,7 @@ export default function Reportes() {
     }
   };
 
-  useEffect(() => { load(); }, [tipo]);
+  useEffect(() => { load(); }, [tipo, filtro]);
 
   const formatoFecha = (valor) => {
     if (!valor) return '-';
@@ -125,6 +138,33 @@ export default function Reportes() {
       </div>
 
       <div className="card no-print" style={{ marginBottom: '20px' }}>
+        <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--gray-500)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '10px' }}>
+          Filtrar por servicio / tipo de equipo
+        </div>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          {FILTROS.map((f) => (
+            <button
+              key={f.key}
+              onClick={() => setFiltro(f.key)}
+              style={{
+                padding: '8px 14px',
+                borderRadius: '8px',
+                border: filtro === f.key ? '2px solid var(--primary)' : '1px solid var(--gray-200)',
+                background: filtro === f.key ? 'var(--primary-bg)' : 'white',
+                color: filtro === f.key ? 'var(--primary)' : 'var(--gray-600)',
+                fontWeight: 600,
+                fontSize: '0.82rem',
+                cursor: 'pointer',
+                fontFamily: 'inherit',
+              }}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="card no-print" style={{ marginBottom: '20px' }}>
         <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <div className="form-group" style={{ marginBottom: 0, flex: 1, minWidth: '160px' }}>
             <label>Desde</label>
@@ -154,6 +194,7 @@ export default function Reportes() {
             <p style={{ color: 'var(--gray-500)', fontSize: '0.85rem', marginTop: '4px' }}>
               Generado: {new Date().toLocaleString()}
               {(desde || hasta) && ` · Rango: ${desde || 'inicio'} a ${hasta || 'hoy'}`}
+              {reporte.filtro && reporte.filtro !== 'todos' && ` · ${reporte.filtro_label}`}
               {' · '}Total: {reporte.total}
             </p>
           </div>
@@ -162,6 +203,7 @@ export default function Reportes() {
             <span>{activo?.label}</span>
             <span style={{ fontSize: '0.85rem', color: 'var(--gray-500)', fontWeight: 500 }}>
               {reporte.total} orden{reporte.total === 1 ? '' : 'es'}
+              {reporte.filtro && reporte.filtro !== 'todos' && ` · ${reporte.filtro_label}`}
               {(desde || hasta) && ` · ${desde || 'inicio'} a ${hasta || 'hoy'}`}
             </span>
           </div>

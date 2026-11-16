@@ -49,6 +49,30 @@ function rangoPeriodo(periodo) {
   return { desde: null, hasta: null };
 }
 
+function normalizarItems(raw) {
+  if (!raw) return [];
+  const arr = Array.isArray(raw) ? raw : [raw];
+  return arr
+    .map((it) => {
+      if (typeof it === 'string') return { item: it, cantidad: 1 };
+      if (!it) return null;
+      return { item: it.item || it.nombre || '', cantidad: Number(it.cantidad) || 1 };
+    })
+    .filter((it) => it && it.item);
+}
+
+function normalizarNombres(raw) {
+  return [...new Set(normalizarItems(raw).map((it) => it.item))];
+}
+
+function mapaCantidades(orden) {
+  const mapa = {};
+  normalizarItems(orden?.item_seleccionado).forEach(({ item, cantidad }) => {
+    mapa[item] = (mapa[item] || 0) + cantidad;
+  });
+  return mapa;
+}
+
 function GenesisPage() {
   const [ordenes, setOrdenes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -105,7 +129,7 @@ function GenesisPage() {
 
   const ordenesConListos = useMemo(() => {
     return ordenesPeriodo.filter(o => {
-      const tieneListos = o.items_listos && o.items_listos.length > 0;
+      const tieneListos = normalizarNombres(o.items_listos).length > 0;
       const coincideBusqueda = !busqueda ||
         o.numero_ot?.toLowerCase().includes(busqueda.toLowerCase()) ||
         o.codigo_corto?.toLowerCase().includes(busqueda.toLowerCase()) ||
@@ -119,15 +143,17 @@ function GenesisPage() {
     let totalListos = 0;
     let totalValidados = 0;
     ordenesConListos.forEach(o => {
-      const itemsValidados = o.items_validados || [];
-      const itemsListos = o.items_listos || [];
+      const itemsValidados = normalizarNombres(o.items_validados);
+      const itemsListos = normalizarNombres(o.items_listos);
+      const cantidades = mapaCantidades(o);
       itemsListos.forEach(item => {
+        const cant = cantidades[item] || 1;
         if (!totals[item]) totals[item] = { listos: 0, validados: 0 };
-        totals[item].listos += 1;
-        totalListos += 1;
+        totals[item].listos += cant;
+        totalListos += cant;
         if (itemsValidados.includes(item)) {
-          totals[item].validados += 1;
-          totalValidados += 1;
+          totals[item].validados += cant;
+          totalValidados += cant;
         }
       });
     });
@@ -145,10 +171,13 @@ function GenesisPage() {
       map[clave].ordenes += 1;
       if (o.tipo_servicio === 'Afilado') map[clave].afilado += 1;
       else map[clave].reparacion += 1;
-      const listos = o.items_listos || [];
-      const validados = o.items_validados || [];
-      map[clave].listos += listos.length;
-      map[clave].validados += listos.filter(i => validados.includes(i)).length;
+      const listos = normalizarNombres(o.items_listos);
+      const validados = normalizarNombres(o.items_validados);
+      const cantidades = mapaCantidades(o);
+      map[clave].listos += listos.reduce((s, item) => s + (cantidades[item] || 1), 0);
+      map[clave].validados += listos
+        .filter(i => validados.includes(i))
+        .reduce((s, item) => s + (cantidades[item] || 1), 0);
     });
     return Object.values(map).sort((a, b) => b.clave.localeCompare(a.clave));
   }, [ordenesPeriodo]);
@@ -309,8 +338,8 @@ function GenesisPage() {
             <thead>
               <tr style={{ borderBottom: '2px solid #059669' }}>
                 <th style={{ textAlign: 'left', padding: '10px 12px', fontSize: '0.78rem', fontWeight: 700, color: '#059669', textTransform: 'uppercase' }}>Ítem</th>
-                <th style={{ textAlign: 'center', padding: '10px 12px', fontSize: '0.78rem', fontWeight: 700, color: '#059669', textTransform: 'uppercase' }}>Listos</th>
-                <th style={{ textAlign: 'center', padding: '10px 12px', fontSize: '0.78rem', fontWeight: 700, color: '#059669', textTransform: 'uppercase' }}>Validados</th>
+                <th style={{ textAlign: 'center', padding: '10px 12px', fontSize: '0.78rem', fontWeight: 700, color: '#059669', textTransform: 'uppercase' }}>Cant. listas</th>
+                <th style={{ textAlign: 'center', padding: '10px 12px', fontSize: '0.78rem', fontWeight: 700, color: '#059669', textTransform: 'uppercase' }}>Cant. validadas</th>
               </tr>
             </thead>
             <tbody>
@@ -379,8 +408,13 @@ function StatCard({ label, value, color, grad }) {
 
 function OrdenCard({ orden, onToggleValidar }) {
   const [expanded, setExpanded] = useState(true);
-  const itemsListos = orden.items_listos || [];
-  const itemsValidados = orden.items_validados || [];
+  const itemsListos = normalizarNombres(orden.items_listos);
+  const itemsValidados = normalizarNombres(orden.items_validados);
+  const cantidades = mapaCantidades(orden);
+  const totalCantidad = itemsListos.reduce((s, item) => s + (cantidades[item] || 1), 0);
+  const totalValidado = itemsListos
+    .filter(i => itemsValidados.includes(i))
+    .reduce((s, item) => s + (cantidades[item] || 1), 0);
   const todosValidados = itemsListos.length > 0 && itemsListos.every(i => itemsValidados.includes(i));
 
   return (
@@ -418,6 +452,16 @@ function OrdenCard({ orden, onToggleValidar }) {
           <span style={{ fontSize: '0.82rem', color: '#6B7280' }}>{orden.codigo_corto}</span>
           <span style={{ fontSize: '0.85rem', color: '#374151', fontWeight: 500 }}>{orden.cliente_nombre}</span>
           <span style={{ fontSize: '0.75rem', color: '#9CA3AF' }}>{formatearFecha(orden.fecha_ingreso)}</span>
+          <span style={{
+            background: '#EFF6FF',
+            color: '#1D4ED8',
+            padding: '4px 10px',
+            borderRadius: '8px',
+            fontSize: '0.75rem',
+            fontWeight: 700
+          }}>
+            {totalCantidad} pieza{totalCantidad === 1 ? '' : 's'}
+          </span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <span style={{
@@ -428,7 +472,7 @@ function OrdenCard({ orden, onToggleValidar }) {
             fontSize: '0.75rem',
             fontWeight: 700
           }}>
-            {todosValidados ? '✓ Todos validados' : `${itemsValidados.length}/${itemsListos.length} validados`}
+            {todosValidados ? '✓ Todos validados' : `${totalValidado}/${totalCantidad} validados`}
           </span>
           <span style={{ color: '#9CA3AF', fontSize: '1rem' }}>{expanded ? '▲' : '▼'}</span>
         </div>
@@ -440,10 +484,13 @@ function OrdenCard({ orden, onToggleValidar }) {
           borderTop: '1px solid #F3F4F6'
         }}>
           <div style={{ marginTop: '12px' }}>
-            <strong style={{ fontSize: '0.85rem', color: '#374151' }}>Ítems listos — valida para pago:</strong>
+            <strong style={{ fontSize: '0.85rem', color: '#374151' }}>
+              Ítems listos — valida para pago ({totalCantidad} pieza{totalCantidad === 1 ? '' : 's'}):
+            </strong>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' }}>
               {itemsListos.map((item, idx) => {
                 const estaValidado = itemsValidados.includes(item);
+                const cantidad = cantidades[item] || 1;
                 return (
                   <div
                     key={idx}
@@ -484,6 +531,16 @@ function OrdenCard({ orden, onToggleValidar }) {
                       textDecoration: estaValidado ? 'line-through' : 'none'
                     }}>
                       {item}
+                    </span>
+                    <span style={{
+                      background: '#EFF6FF',
+                      color: '#1D4ED8',
+                      padding: '3px 10px',
+                      borderRadius: '8px',
+                      fontSize: '0.78rem',
+                      fontWeight: 800
+                    }}>
+                      x{cantidad}
                     </span>
                     <span style={{
                       background: estaValidado ? '#D1FAE5' : '#FEF3C7',

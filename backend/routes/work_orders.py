@@ -1,7 +1,7 @@
 import json
 from flask import Blueprint, request, jsonify, render_template_string, current_app
 from flask_login import current_user
-from models.work_order import WorkOrder, db
+from models.work_order import WorkOrder, db, parse_items
 from sqlalchemy import or_, and_
 from sqlalchemy.orm import selectinload
 from models.status_history import StatusHistory
@@ -239,9 +239,9 @@ def ordenes_items():
         'tipo_servicio': o.tipo_servicio,
         'fecha_ingreso': o.fecha_ingreso.isoformat() if o.fecha_ingreso else None,
         'cliente_nombre': o.client.nombre if o.client else None,
-        'item_seleccionado': json.loads(o.item_seleccionado) if o.item_seleccionado and o.item_seleccionado != '[]' else [],
-        'items_listos': json.loads(o.items_listos) if o.items_listos and o.items_listos != '[]' else [],
-        'items_validados': json.loads(o.items_validados) if o.items_validados and o.items_validados != '[]' else [],
+        'item_seleccionado': parse_items(o.item_seleccionado),
+        'items_listos': parse_items(o.items_listos),
+        'items_validados': parse_items(o.items_validados),
     } for o in orders])
 
 @work_orders_bp.route('/mis-ordenes', methods=['GET'])

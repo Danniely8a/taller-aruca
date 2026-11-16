@@ -3,6 +3,20 @@ from utils import now_ve
 import json
 
 
+def parse_items(raw):
+    if not raw:
+        return []
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    if isinstance(data, dict):
+        return [data]
+    if isinstance(data, str):
+        return [data]
+    return data if isinstance(data, list) else []
+
+
 class WorkOrder(db.Model):
     __tablename__ = 'work_orders'
 
@@ -42,9 +56,9 @@ class WorkOrder(db.Model):
             'falla_reportada': self.falla_reportada,
             'notas_tecnicas': self.notas_tecnicas,
             'tipo_servicio': self.tipo_servicio,
-            'item_seleccionado': json.loads(self.item_seleccionado) if self.item_seleccionado and self.item_seleccionado != '[]' else [],
-            'items_listos': json.loads(self.items_listos) if self.items_listos and self.items_listos != '[]' else [],
-            'items_validados': json.loads(self.items_validados) if self.items_validados and self.items_validados != '[]' else [],
+            'item_seleccionado': parse_items(self.item_seleccionado),
+            'items_listos': parse_items(self.items_listos),
+            'items_validados': parse_items(self.items_validados),
             'fecha_ingreso': self.fecha_ingreso.isoformat() if self.fecha_ingreso else None,
             'usuario_recepcion': self.usuario_recepcion,
             'cliente': self.client.to_dict() if self.client else None,

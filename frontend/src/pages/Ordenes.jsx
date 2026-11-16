@@ -111,7 +111,7 @@ export default function Ordenes() {
     return true;
   });
 
-  const SUBCATEGORIAS = ['Pistolas para clavar', 'Engrapadoras'];
+  const SUBCATEGORIAS = ['Pistolas para clavar', 'Engrapadoras', 'Máquinas pequeñas', 'Máquinas grandes', 'Compresores'];
 
   return (
     <div ref={containerRef}>
