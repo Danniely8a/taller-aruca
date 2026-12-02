@@ -25,6 +25,9 @@ database_url = os.getenv('DATABASE_URL')
 if database_url:
     database_url = database_url.replace('postgres://', 'postgresql://', 1)
     database_url = database_url.replace('%24', '$')
+    # SQLAlchemy 2.x necesita el driver explicito (psycopg2)
+    if database_url.startswith('postgresql://'):
+        database_url = 'postgresql+psycopg2://' + database_url[len('postgresql://'):]
     app.config['SQLALCHEMY_DATABASE_URI'] = database_url
 else:
     app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + os.path.join(basedir, 'taller_maquinas.db')
