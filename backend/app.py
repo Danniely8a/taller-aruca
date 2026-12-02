@@ -25,6 +25,9 @@ database_url = os.getenv('DATABASE_URL')
 if database_url:
     database_url = database_url.replace('postgres://', 'postgresql://', 1)
     database_url = database_url.replace('%24', '$')
+    # SQLAlchemy 2.x necesita el driver explicito (psycopg2)
+    if database_url.startswith('postgresql://'):
+        database_url = 'postgresql+psycopg2://' + database_url[len('postgresql://'):]
     app.config['SQLALCHEMY_DATABASE_URI'] = database_url
 else:
     app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + os.path.join(basedir, 'taller_maquinas.db')
@@ -71,6 +74,12 @@ def serve_frontend(path):
     return send_from_directory(app.static_folder, 'index.html')
 
 def seed_initial_data():
+    """Crea los usuarios iniciales si la tabla esta vacia.
+
+    La contrasena inicial se toma de DEFAULT_PASSWORD; si no esta definida no se
+    asigna ninguna contrasena (el usuario debera crearla en su primer acceso).
+    """
+    default_password = os.getenv('DEFAULT_PASSWORD')
     if User.query.count() == 0:
         usuarios = [
             {'nombre': 'Alberto Bonetti', 'correo': 'alberto@aruca.com', 'rol': 'Gerente General'},
@@ -83,18 +92,20 @@ def seed_initial_data():
         ]
         for u in usuarios:
             user = User(nombre=u['nombre'], correo=u['correo'], rol=u['rol'])
-            user.set_password('123456')
+            if default_password:
+                user.set_password(default_password)
             db.session.add(user)
         db.session.commit()
-        print("OK: Usuarios iniciales creados (contrasena: 123456)")
+        print("OK: Usuarios iniciales creados")
     else:
         user = User.query.filter_by(correo='sebastian@aruca.com').first()
         if not user:
             user = User(nombre='Sebastián Delgado', correo='sebastian@aruca.com', rol='Recepción / Ventas')
-            user.set_password('123456')
+            if default_password:
+                user.set_password(default_password)
             db.session.add(user)
             db.session.commit()
-            print("OK: Usuario Sebastián Delgado creado (contrasena: 123456)")
+            print("OK: Usuario Sebastián Delgado creado")
         else:
             cambios = False
             if user.nombre != 'Sebastián Delgado':
@@ -102,9 +113,6 @@ def seed_initial_data():
                 cambios = True
             if user.rol != 'Recepción / Ventas':
                 user.rol = 'Recepción / Ventas'
-                cambios = True
-            if not (user.contrasena or '').startswith(('$2a$', '$2b$', '$2y$')):
-                user.set_password('123456')
                 cambios = True
             if cambios:
                 db.session.commit()
