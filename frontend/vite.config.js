@@ -6,7 +6,7 @@ export default defineConfig({
     react()
   ],
   build: {
-    emptyOutDir: false
+    emptyOutDir: true
   },
   server: {
     port: 3000,

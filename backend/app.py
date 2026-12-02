@@ -13,7 +13,12 @@ from routes import (
 )
 from routes.pagos_semanales import pagos_semanales_bp
 
-app = Flask(__name__, static_folder='../frontend/dist', static_url_path='')
+# static_folder=None: desactivamos la ruta estática automática de Flask
+# (/<path:filename>) que tapaba nuestro catch-all y rompía enlaces directos
+# como /login o /ordenes (devolvían 404 en recargas / PWA).
+# Servimos el frontend manualmente en serve_frontend().
+app = Flask(__name__, static_folder=None)
+FRONTEND_DIST = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'frontend', 'dist'))
 app.config['SECRET_KEY'] = os.getenv('SECRET_KEY', 'dev-secret-key-aruca-2026')
 basedir = os.path.abspath(os.path.dirname(__file__))
 
@@ -69,9 +74,11 @@ def health():
 def serve_frontend(path):
     if path.startswith('api/') or path.startswith('ver/') or path.startswith('ot/'):
         return jsonify({'error': 'Not found'}), 404
-    if path and os.path.exists(os.path.join(app.static_folder, path)):
-        return send_from_directory(app.static_folder, path)
-    return send_from_directory(app.static_folder, 'index.html')
+    if path:
+        full = os.path.join(FRONTEND_DIST, path)
+        if os.path.isfile(full):
+            return send_from_directory(FRONTEND_DIST, path)
+    return send_from_directory(FRONTEND_DIST, 'index.html')
 
 def seed_initial_data():
     """Crea los usuarios iniciales si la tabla esta vacia.
