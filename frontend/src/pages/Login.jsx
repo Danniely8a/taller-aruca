@@ -62,9 +62,6 @@ export default function Login() {
             🔑 ¿Olvidaste tu contraseña?
           </Link>
         </div>
-        <p className="login-footer">
-          Contraseña por defecto: 123456
-        </p>
       </div>
     </div>
   );
