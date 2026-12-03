@@ -12,6 +12,7 @@ export default function Escaner() {
   const canvasRef = useRef(null);
   const animRef = useRef(null);
   const scannedRef = useRef(false);
+  const jsQrRef = useRef(null);
 
   useEffect(() => {
     return () => {
@@ -37,6 +38,13 @@ export default function Escaner() {
       setResultado(null);
       scannedRef.current = false;
 
+      // Carga diferida de jsQR desde el bundle (antes venía de un CDN
+      // bloqueante en index.html que ralentizaba la carga de toda la app)
+      if (!jsQrRef.current) {
+        const mod = await import('jsqr');
+        jsQrRef.current = mod.default || mod;
+      }
+
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
       });
@@ -59,8 +67,8 @@ export default function Escaner() {
           ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
           const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          const code = window.jsQR
-            ? window.jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'dontInvert' })
+          const code = jsQrRef.current
+            ? jsQrRef.current(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'dontInvert' })
             : null;
 
           if (code && code.data) {
